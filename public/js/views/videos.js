@@ -130,12 +130,17 @@ function chipGroup(title, key, options) {
 function renderFilterMenu() {
   const { choreos, tags } = library.data;
   const any = activeFilters().length;
-  $("vl-filter-menu").replaceChildren(...[ // replaceChildren schreibt null als Text – daher filtern
+  // Reihenfolge: Tag → Choreo → Tanz. Training nur, wenn oben schon eins gewählt ist
+  // (Leiste „Letztes Training“) – dann ganz unten, mit den ausgeblendeten Tagen für Trainer.
+  const training = filter.training ? [
     chipGroup("Training", "training", trainings().slice(0, 8).map((t) => ({ id: t.day, name: `${trainingLabel(t.day)} (${t.count})` }))),
     hiddenTrainings(),
+  ] : [];
+  $("vl-filter-menu").replaceChildren(...[ // replaceChildren schreibt null als Text – daher filtern
+    chipGroup("Tag", "tag", tags),
     chipGroup("Choreo", "choreo", choreos.map((c) => ({ id: c.id, name: c.title }))),
     chipGroup("Tanz", "dance", danceOptions()),
-    chipGroup("Tag", "tag", tags),
+    ...training,
     choreos.length || tags.length ? null : el("p", { class: "muted small" }, "Noch keine Choreos oder Tags."),
     el("div", { class: "vl-menu-foot" },
       el("button", { type: "button", class: "link", disabled: !any, onclick: () => { Object.assign(filter, { training: "", choreo: "", dance: "", tag: "" }); renderFilterMenu(); render(); } }, "Zurücksetzen"),
@@ -161,7 +166,7 @@ async function setExcluded(day, excluded) {
   render();
 }
 
-/** Im Filter-Menü (nur Trainer): ausgeblendete Tage mit Videos – antippen zählt sie wieder. */
+/** Im Filter-Menü (nur Trainer, nur bei gewähltem Training): ausgeblendete Tage – antippen zählt sie wieder. */
 function hiddenTrainings() {
   if (!session.isTrainer) return null;
   const hidden = trainingDays(videos, excludedDays, { includeExcluded: true }).filter((t) => t.excluded);
@@ -202,7 +207,7 @@ function renderTraining() {
     session.isTrainer ? el("button", {
       type: "button", class: "icon-btn vl-not-training", title: "Kein Training – ausblenden", "aria-label": `${trainingLabel(t.day)}: kein Training, ausblenden`,
       onclick: () => {
-        if (confirm(`${trainingLabel(t.day)} war kein Training? Der Tag wird für alle ausgeblendet – die Videos bleiben. Zurückholen geht im Filter-Menü.`)) setExcluded(t.day, true);
+        if (confirm(`${trainingLabel(t.day)} war kein Training? Der Tag wird für alle ausgeblendet – die Videos bleiben. Zurückholen: oben „Letztes Training“ antippen, dann im Filter-Menü.`)) setExcluded(t.day, true);
       },
     }, icon(HIDE, 18)) : null,
   ));
